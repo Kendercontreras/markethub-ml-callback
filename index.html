@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarketHub Studio — Retorno OAuth Mercado Libre</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #fef3c7;
+      color: #92400e;
+      margin-bottom: 10px;
+    }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.err { background: #fee2e2; color: #991b1b; }
+    h1 { margin: 0 0 8px; font-size: 21px; }
+    p { margin: 0 0 16px; color: #475569; font-size: 14px; line-height: 1.5; }
+    .code-box {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #f1f5f9;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      word-break: break-all;
+      margin-bottom: 14px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 16px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn-primary { background: #2563eb; color: #ffffff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #f1f5f9; color: #0f172a; border-color: #cbd5e1; }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .note {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <span class="badge" id="statusBadge">MarketHub Studio · OAuth 2.0</span>
+    <h1 id="title">Retorno de autorización de Mercado Libre</h1>
+    <p id="subtitle">Esta página recibe de forma segura el código temporal de autorización para conectarlo a tu MarketHub Studio local.</p>
+
+    <div id="codeSection" class="hidden">
+      <div class="code-box" id="codeDisplay"></div>
+      <div class="actions">
+        <a class="btn btn-primary" id="autoRedirectBtn" href="#">🚀 Volver a MarketHub Studio (Automático)</a>
+        <button class="btn btn-secondary" id="copyUrlBtn" type="button">📋 Copiar URL completa</button>
+        <button class="btn btn-secondary" id="copyCodeBtn" type="button">🔑 Copiar solo código</button>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>Privacidad:</strong> Esta página es 100% estática y corre únicamente en tu navegador. No envía ni guarda ningún código en servidores externos.
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
+      const state = params.get("state");
+      const error = params.get("error");
+
+      const badge = document.getElementById("statusBadge");
+      const title = document.getElementById("title");
+      const subtitle = document.getElementById("subtitle");
+      const codeSection = document.getElementById("codeSection");
+      const codeDisplay = document.getElementById("codeDisplay");
+      const autoRedirectBtn = document.getElementById("autoRedirectBtn");
+      const copyUrlBtn = document.getElementById("copyUrlBtn");
+      const copyCodeBtn = document.getElementById("copyCodeBtn");
+
+      if (error) {
+        badge.textContent = "Autorización cancelada";
+        badge.classList.add("err");
+        title.textContent = "Mercado Libre devolvió un error";
+        subtitle.textContent = "Detalle: " + error + (params.get("error_description") ? " — " + params.get("error_description") : "");
+        return;
+      }
+
+      if (!code) {
+        badge.textContent = "Página lista";
+        title.textContent = "Redirect URI activa para MarketHub Studio";
+        subtitle.textContent = "Usa la dirección exacta de esta página como Redirect URI en Mercado Libre Developers y en MarketHub Studio (Conexiones API → Mercado Libre).";
+        return;
+      }
+
+      badge.textContent = "✓ Código recibido";
+      badge.classList.add("ok");
+      title.textContent = "¡Autorización aprobada en Mercado Libre!";
+      subtitle.textContent = "Haz clic en el botón azul para completar la conexión automáticamente en tu MarketHub Studio local, o copia la URL y pégala en el Paso 3.";
+
+      codeDisplay.textContent = code;
+      codeSection.classList.remove("hidden");
+
+      const localUrl = new URL("http://127.0.0.1:8000/api/integrations/mercadolibre/oauth/callback");
+      localUrl.searchParams.set("code", code);
+      if (state) localUrl.searchParams.set("state", state);
+      autoRedirectBtn.href = localUrl.toString();
+
+      copyUrlBtn.addEventListener("click", function () {
+        navigator.clipboard.writeText(window.location.href).then(function () {
+          copyUrlBtn.textContent = "✓ URL copiada";
+        });
+      });
+
+      copyCodeBtn.addEventListener("click", function () {
+        navigator.clipboard.writeText(code).then(function () {
+          copyCodeBtn.textContent = "✓ Código copiado";
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
